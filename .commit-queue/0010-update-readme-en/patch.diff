@@ -1,0 +1,45 @@
+diff --git a/README.md b/README.md
+index aa658dd..5bafd2f 100644
+--- a/README.md
++++ b/README.md
+@@ -1,13 +1,13 @@
+ # JavaRestart
+ 
+-Scheduled, manual, and vote-based server restarts for Paper and Folia `1.21–26.4`.
++Scheduled, manual, and vote-based server restarts for Paper and Folia `1.21-26.4`.
+ 
+ ## Compatibility
+ 
+ | Parameter | Value |
+ | --- | --- |
+ | Core | Paper, Folia (`folia-supported: true`) |
+-| Minecraft | `1.21 – 26.4` |
++| Minecraft | `1.21 - 26.4` |
+ | Java | `21+` |
+ 
+ ## Build
+@@ -16,7 +16,7 @@ Scheduled, manual, and vote-based server restarts for Paper and Folia `1.21–26
+ .\gradlew.bat build
+ ```
+ 
+-Output JAR: `build/libs/JavaRestart-2.0.0.jar`.
++Output JAR: `build/libs/JavaRestart-2.0.1.jar`.
+ 
+ ## Commands
+ 
+@@ -42,10 +42,10 @@ Main command: `/jrestart` (alias: `/jr`).
+ 
+ `plugins/JavaRestart/config.yml`:
+ 
+-- `RestartCMD` — console commands executed before restart (`settings.restart_cmd_offset` seconds prior)
+-- `restarts` — weekly schedule entries in `Day;HH;MM` format
+-- `TitleAtIntervals` / `soundAtIntervals` — countdown intervals in seconds
+-- `types` — enable/disable `technical`, `daily`, `vote`
+-- `vote` — `min_players`, `percentage`, `restart_time`
++- `RestartCMD` - console commands executed before restart (`settings.restart_cmd_offset` seconds prior)
++- `restarts` - weekly schedule entries in `Day;HH;MM` format
++- `TitleAtIntervals` / `soundAtIntervals` - countdown intervals in seconds
++- `types` - enable/disable `technical`, `daily`, `vote`
++- `vote` - `min_players`, `percentage`, `restart_time`
+ 
+ [Русская документация](READMERU.md)

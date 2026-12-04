@@ -1,0 +1,13 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+new file mode 100644
+index 0000000..da06400
+--- /dev/null
++++ b/CHANGELOG.md
+@@ -0,0 +1,7 @@
++JavaRestart 2.0.1 - Async Reload, Shutdown Guards & Modern Paper Verification (Paper & Folia)
++
++[+] Moved /jrestart reload YAML disk reads off global thread via RestartSvc.reloadAsync().
++[+] Added plugin-enabled and RejectedExecutionException guards across Exec scheduler tasks.
++[+] Upgraded Paper API to 1.21.11 and added Paper 26.x compileModernJava check.
++[/] Synchronized Cfg/Msg reloads, normalized leading slashes in RestartCMD, and replaced long/en dashes in docs.
++[+] ver - 1.21 - 26.4 (Paper / Folia, Java 21+)

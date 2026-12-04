@@ -1,0 +1,84 @@
+diff --git a/src/main/java/ru/javaroot/cfg/Msg.java b/src/main/java/ru/javaroot/cfg/Msg.java
+index d8c6629..d85d85b 100644
+--- a/src/main/java/ru/javaroot/cfg/Msg.java
++++ b/src/main/java/ru/javaroot/cfg/Msg.java
+@@ -14,6 +14,7 @@ import ru.javaroot.plat.txt.Txt;
+ public final class Msg {
+     private final JavaPlugin plug;
+     private final File file;
++    private final Object loadLock = new Object();
+     private volatile Bundle bundle;
+ 
+     public Msg(JavaPlugin plug) {
+@@ -23,35 +24,45 @@ public final class Msg {
+     }
+ 
+     public void reload() {
+-        if (!file.exists()) {
+-            plug.saveResource("messages.yml", false);
+-        }
+-        FileConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+-        Map<String, String> map = new HashMap<>();
+-        ConfigurationSection sec = yaml.getConfigurationSection("messages");
+-        if (sec != null) {
+-            for (String key : sec.getKeys(false)) {
+-                if (!key.equals("format") && sec.isString(key)) {
+-                    map.put(key, sec.getString(key, ""));
++        synchronized (loadLock) {
++            if (!file.exists()) {
++                plug.saveResource("messages.yml", false);
++            }
++            FileConfiguration yaml = YamlConfiguration.loadConfiguration(file);
++            Map<String, String> map = new HashMap<>();
++            ConfigurationSection sec = yaml.getConfigurationSection("messages");
++            if (sec != null) {
++                for (String key : sec.getKeys(false)) {
++                    if (!key.equals("format") && sec.isString(key)) {
++                        String val = sec.getString(key);
++                        if (val != null) {
++                            map.put(key, val);
++                        }
++                    }
+                 }
+             }
++            TimeFmt.Units units = new TimeFmt.Units(
++                str(yaml, "messages.format.day", "день"),
++                str(yaml, "messages.format.days_few", ""),
++                str(yaml, "messages.format.days", "дней"),
++                str(yaml, "messages.format.hour", "час"),
++                str(yaml, "messages.format.hours_few", ""),
++                str(yaml, "messages.format.hours", "часов"),
++                str(yaml, "messages.format.minute", "минута"),
++                str(yaml, "messages.format.minutes_few", ""),
++                str(yaml, "messages.format.minutes", "минут"),
++                str(yaml, "messages.format.second", "секунда"),
++                str(yaml, "messages.format.seconds_few", ""),
++                str(yaml, "messages.format.seconds", "секунд"),
++                str(yaml, "messages.format.splitter", "и ")
++            );
++            bundle = new Bundle(Map.copyOf(map), units);
+         }
+-        TimeFmt.Units units = new TimeFmt.Units(
+-            yaml.getString("messages.format.day", "день"),
+-            yaml.getString("messages.format.days_few", ""),
+-            yaml.getString("messages.format.days", "дней"),
+-            yaml.getString("messages.format.hour", "час"),
+-            yaml.getString("messages.format.hours_few", ""),
+-            yaml.getString("messages.format.hours", "часов"),
+-            yaml.getString("messages.format.minute", "минута"),
+-            yaml.getString("messages.format.minutes_few", ""),
+-            yaml.getString("messages.format.minutes", "минут"),
+-            yaml.getString("messages.format.second", "секунда"),
+-            yaml.getString("messages.format.seconds_few", ""),
+-            yaml.getString("messages.format.seconds", "секунд"),
+-            yaml.getString("messages.format.splitter", "и ")
+-        );
+-        bundle = new Bundle(Map.copyOf(map), units);
++    }
++
++    private static String str(FileConfiguration yaml, String path, String def) {
++        String val = yaml.getString(path);
++        return val != null ? val : def;
+     }
+ 
+     public String raw(String key) {

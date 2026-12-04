@@ -1,0 +1,19 @@
+diff --git a/src/main/java/ru/javaroot/restart/RestartState.java b/src/main/java/ru/javaroot/restart/RestartState.java
+index 41e86e6..21f3826 100644
+--- a/src/main/java/ru/javaroot/restart/RestartState.java
++++ b/src/main/java/ru/javaroot/restart/RestartState.java
+@@ -39,9 +39,11 @@ public final class RestartState {
+     }
+ 
+     public synchronized void resetOnReload() {
+-        activeTarget = null;
+-        commandTarget = null;
+-        resetAnnouncements();
++        if (manualTarget == null) {
++            activeTarget = null;
++            commandTarget = null;
++            resetAnnouncements();
++        }
+     }
+ 
+     public synchronized void clearAll() {

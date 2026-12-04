@@ -1,0 +1,1 @@
+use async reload in restart command

@@ -1,0 +1,100 @@
+diff --git a/src/main/java/ru/javaroot/plat/sched/Exec.java b/src/main/java/ru/javaroot/plat/sched/Exec.java
+index acf6648..3568164 100644
+--- a/src/main/java/ru/javaroot/plat/sched/Exec.java
++++ b/src/main/java/ru/javaroot/plat/sched/Exec.java
+@@ -1,6 +1,7 @@
+ package ru.javaroot.plat.sched;
+ 
+ import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
++import java.util.concurrent.RejectedExecutionException;
+ import org.bukkit.Bukkit;
+ import org.bukkit.entity.Player;
+ import org.bukkit.plugin.Plugin;
+@@ -13,28 +14,80 @@ public final class Exec {
+     }
+ 
+     public ScheduledTask runGlobalTimer(Runnable task, long delayTicks, long periodTicks) {
++        if (!plug.isEnabled()) {
++            return null;
++        }
+         long delay = Math.max(1L, delayTicks);
+         long period = Math.max(1L, periodTicks);
+-        return Bukkit.getGlobalRegionScheduler().runAtFixedRate(plug, t -> task.run(), delay, period);
++        try {
++            return Bukkit.getGlobalRegionScheduler().runAtFixedRate(plug, t -> {
++                if (plug.isEnabled()) {
++                    task.run();
++                }
++            }, delay, period);
++        } catch (RejectedExecutionException | IllegalStateException ex) {
++            return null;
++        }
+     }
+ 
+     public ScheduledTask runGlobalLater(Runnable task, long delayTicks) {
+-        if (delayTicks <= 0L) {
+-            return Bukkit.getGlobalRegionScheduler().run(plug, t -> task.run());
++        if (!plug.isEnabled()) {
++            return null;
++        }
++        try {
++            if (delayTicks <= 0L) {
++                return Bukkit.getGlobalRegionScheduler().run(plug, t -> {
++                    if (plug.isEnabled()) {
++                        task.run();
++                    }
++                });
++            }
++            return Bukkit.getGlobalRegionScheduler().runDelayed(plug, t -> {
++                if (plug.isEnabled()) {
++                    task.run();
++                }
++            }, delayTicks);
++        } catch (RejectedExecutionException | IllegalStateException ex) {
++            return null;
+         }
+-        return Bukkit.getGlobalRegionScheduler().runDelayed(plug, t -> task.run(), delayTicks);
+     }
+ 
+     public void runGlobal(Runnable task) {
+-        Bukkit.getGlobalRegionScheduler().run(plug, t -> task.run());
++        if (!plug.isEnabled()) {
++            return;
++        }
++        try {
++            Bukkit.getGlobalRegionScheduler().run(plug, t -> {
++                if (plug.isEnabled()) {
++                    task.run();
++                }
++            });
++        } catch (RejectedExecutionException | IllegalStateException ignored) {
++        }
+     }
+ 
+     public void runAtPlayer(Player p, Runnable task) {
+-        p.getScheduler().run(plug, t -> task.run(), null);
++        if (!plug.isEnabled() || !p.isOnline()) {
++            return;
++        }
++        try {
++            p.getScheduler().run(plug, t -> {
++                if (plug.isEnabled() && p.isOnline()) {
++                    task.run();
++                }
++            }, null);
++        } catch (RejectedExecutionException | IllegalStateException ignored) {
++        }
+     }
+ 
+     public void runAsync(Runnable task) {
+-        Bukkit.getAsyncScheduler().runNow(plug, t -> task.run());
++        if (!plug.isEnabled()) {
++            return;
++        }
++        try {
++            Bukkit.getAsyncScheduler().runNow(plug, t -> task.run());
++        } catch (RejectedExecutionException | IllegalStateException ignored) {
++        }
+     }
+ 
+     public void cancelAll() {

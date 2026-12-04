@@ -1,0 +1,146 @@
+diff --git a/src/main/java/ru/javaroot/cfg/Cfg.java b/src/main/java/ru/javaroot/cfg/Cfg.java
+index bfa3b18..a9e0387 100644
+--- a/src/main/java/ru/javaroot/cfg/Cfg.java
++++ b/src/main/java/ru/javaroot/cfg/Cfg.java
+@@ -1,5 +1,6 @@
+ package ru.javaroot.cfg;
+ 
++import java.io.File;
+ import java.time.DateTimeException;
+ import java.time.DayOfWeek;
+ import java.time.LocalTime;
+@@ -10,59 +11,87 @@ import java.util.Set;
+ import java.util.logging.Logger;
+ import net.kyori.adventure.sound.Sound;
+ import org.bukkit.configuration.file.FileConfiguration;
++import org.bukkit.configuration.file.YamlConfiguration;
+ import org.bukkit.plugin.java.JavaPlugin;
+ import ru.javaroot.plat.snd.SoundKey;
+ import ru.javaroot.restart.RestartType;
+ 
+ public final class Cfg {
+     private final JavaPlugin plug;
++    private final File cfgFile;
++    private final Object loadLock = new Object();
+     private volatile Snapshot snap;
+ 
+     public Cfg(JavaPlugin plug) {
+         this.plug = plug;
++        this.cfgFile = new File(plug.getDataFolder(), "config.yml");
+         reload();
+     }
+ 
+     public void reload() {
+-        plug.reloadConfig();
+-        FileConfiguration raw = plug.getConfig();
+-
+-        boolean tech = raw.getBoolean("types.technical", true);
+-        boolean daily = raw.getBoolean("types.daily", true);
+-        boolean vote = raw.getBoolean("types.vote", false);
+-
+-        List<String> cmds = List.copyOf(raw.getStringList("RestartCMD"));
+-        List<ScheduleSlot> schedules = parseSchedules(raw.getStringList("restarts"), daily, plug.getLogger());
+-        Set<Integer> titleAt = Set.copyOf(raw.getIntegerList("TitleAtIntervals"));
+-        Set<Integer> soundAt = Set.copyOf(raw.getIntegerList("soundAtIntervals"));
+-
+-        String soundName = raw.getString("settings.sound");
+-        Sound sound = SoundKey.resolve(soundName);
+-        if (soundName != null && !soundName.isBlank() && sound == null) {
+-            plug.getLogger().warning("Некорректный звук в config.yml: " + soundName);
++        synchronized (loadLock) {
++            if (!cfgFile.exists()) {
++                plug.saveResource("config.yml", false);
++            }
++            FileConfiguration raw = YamlConfiguration.loadConfiguration(cfgFile);
++
++            boolean tech = raw.getBoolean("types.technical", true);
++            boolean daily = raw.getBoolean("types.daily", true);
++            boolean vote = raw.getBoolean("types.vote", false);
++
++            List<String> cmds = normalizeCommands(raw.getStringList("RestartCMD"));
++            List<ScheduleSlot> schedules = parseSchedules(raw.getStringList("restarts"), daily, plug.getLogger());
++            Set<Integer> titleAt = Set.copyOf(raw.getIntegerList("TitleAtIntervals"));
++            Set<Integer> soundAt = Set.copyOf(raw.getIntegerList("soundAtIntervals"));
++
++            String soundName = raw.getString("settings.sound");
++            Sound sound = SoundKey.resolve(soundName);
++            if (soundName != null && !soundName.isBlank() && sound == null) {
++                plug.getLogger().warning("Некорректный звук в config.yml: " + soundName);
++            }
++
++            int delaySec = Math.max(0, raw.getInt("settings.restart_delay_seconds", 3));
++            int cmdOffset = Math.max(0, raw.getInt("settings.restart_cmd_offset", 15));
++            int voteMin = Math.max(1, raw.getInt("vote.min_players", 10));
++            int votePct = Math.clamp(raw.getInt("vote.percentage", 70), 1, 100);
++            int voteTime = Math.max(1, raw.getInt("vote.restart_time", 60));
++
++            snap = new Snapshot(
++                cmds,
++                schedules,
++                titleAt,
++                soundAt,
++                tech,
++                daily,
++                vote,
++                sound,
++                delaySec,
++                cmdOffset,
++                voteMin,
++                votePct,
++                voteTime
++            );
+         }
++    }
+ 
+-        int delaySec = Math.max(0, raw.getInt("settings.restart_delay_seconds", 3));
+-        int cmdOffset = Math.max(0, raw.getInt("settings.restart_cmd_offset", 15));
+-        int voteMin = Math.max(1, raw.getInt("vote.min_players", 10));
+-        int votePct = Math.clamp(raw.getInt("vote.percentage", 70), 1, 100);
+-        int voteTime = Math.max(1, raw.getInt("vote.restart_time", 60));
+-
+-        snap = new Snapshot(
+-            cmds,
+-            schedules,
+-            titleAt,
+-            soundAt,
+-            tech,
+-            daily,
+-            vote,
+-            sound,
+-            delaySec,
+-            cmdOffset,
+-            voteMin,
+-            votePct,
+-            voteTime
+-        );
++    public static List<String> normalizeCommands(List<String> rawCmds) {
++        if (rawCmds == null || rawCmds.isEmpty()) {
++            return List.of();
++        }
++        List<String> out = new ArrayList<>(rawCmds.size());
++        for (String row : rawCmds) {
++            if (row == null) continue;
++            String trimmed = row.trim();
++            int idx = 0;
++            while (idx < trimmed.length() && trimmed.charAt(idx) == '/') {
++                idx++;
++            }
++            String clean = trimmed.substring(idx).trim();
++            if (!clean.isEmpty()) {
++                out.add(clean);
++            }
++        }
++        return List.copyOf(out);
+     }
+ 
+     public Snapshot get() {
+@@ -84,6 +113,9 @@ public final class Cfg {
+         }
+         List<ScheduleSlot> out = new ArrayList<>();
+         for (String row : rows) {
++            if (row == null || row.isBlank()) {
++                continue;
++            }
+             String[] parts = row.split(";", -1);
+             if (parts.length != 3) {
+                 log.warning("Некорректная строка расписания: " + row);

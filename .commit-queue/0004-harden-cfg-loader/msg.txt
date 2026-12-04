@@ -1,0 +1,1 @@
+lock cfg reload and normalize commands

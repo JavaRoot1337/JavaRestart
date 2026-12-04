@@ -1,0 +1,78 @@
+diff --git a/src/main/java/ru/javaroot/restart/RestartSvc.java b/src/main/java/ru/javaroot/restart/RestartSvc.java
+index 8cec166..98c0e11 100644
+--- a/src/main/java/ru/javaroot/restart/RestartSvc.java
++++ b/src/main/java/ru/javaroot/restart/RestartSvc.java
+@@ -33,17 +33,30 @@ public final class RestartSvc {
+             return;
+         }
+         ScheduledTask task = exec.runGlobalTimer(this::tick, 20L, 20L);
+-        if (!timerTask.compareAndSet(null, task)) {
++        if (task != null && !timerTask.compareAndSet(null, task)) {
+             task.cancel();
+         }
+     }
+ 
+-    public void reload() {
++    public void reloadAsync(Runnable onDone) {
++        exec.runAsync(() -> {
++            cfg.reload();
++            msg.reload();
++            exec.runGlobal(() -> {
++                reload();
++                onDone.run();
++            });
++        });
++    }
++
++    public synchronized void reload() {
+         state.resetOnReload();
+-        hideBossBar();
++        if (!state.isManualScheduled()) {
++            hideBossBar();
++        }
+     }
+ 
+-    public void stop() {
++    public synchronized void stop() {
+         ScheduledTask timer = timerTask.getAndSet(null);
+         if (timer != null) {
+             timer.cancel();
+@@ -56,14 +69,14 @@ public final class RestartSvc {
+         state.clearAll();
+     }
+ 
+-    public void setManualRestart(int seconds, RestartType type) {
++    public synchronized void setManualRestart(int seconds, RestartType type) {
+         LocalDateTime target = LocalDateTime.now().plusSeconds(seconds);
+         state.setManual(target, type, seconds);
+         showRestartTitle(seconds, type);
+         updateBossBar(seconds, type);
+     }
+ 
+-    public boolean cancelManualRestart() {
++    public synchronized boolean cancelManualRestart() {
+         if (!state.cancelManual()) {
+             return false;
+         }
+@@ -96,7 +109,7 @@ public final class RestartSvc {
+         return target == null ? -1L : state.secondsUntil(now, target.time());
+     }
+ 
+-    private void tick() {
++    private synchronized void tick() {
+         Cfg.Snapshot snap = cfg.get();
+         LocalDateTime now = LocalDateTime.now();
+         RestartState.Target target = state.findTarget(now, snap.schedules());
+@@ -224,6 +237,11 @@ public final class RestartSvc {
+         }
+ 
+         ScheduledTask task = exec.runGlobalLater(Bukkit::shutdown, snap.restartDelaySec() * 20L);
+-        shutdownTask.set(task);
++        if (task != null) {
++            ScheduledTask prev = shutdownTask.getAndSet(task);
++            if (prev != null) {
++                prev.cancel();
++            }
++        }
+     }
+ }

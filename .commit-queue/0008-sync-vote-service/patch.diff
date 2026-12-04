@@ -1,0 +1,18 @@
+diff --git a/src/main/java/ru/javaroot/vote/VoteSvc.java b/src/main/java/ru/javaroot/vote/VoteSvc.java
+index 66530f3..0e3a1d5 100644
+--- a/src/main/java/ru/javaroot/vote/VoteSvc.java
++++ b/src/main/java/ru/javaroot/vote/VoteSvc.java
+@@ -60,11 +60,11 @@ public final class VoteSvc {
+         p.sendMessage(msg.comp("vote_started", "%current%", current, "%needed%", target));
+     }
+ 
+-    public void removeVote(UUID id) {
++    public synchronized void removeVote(UUID id) {
+         votes.remove(id);
+     }
+ 
+-    public void clearVotes() {
++    public synchronized void clearVotes() {
+         votes.clear();
+     }
+ 

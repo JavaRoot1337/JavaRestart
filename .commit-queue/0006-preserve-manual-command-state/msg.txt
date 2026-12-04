@@ -1,0 +1,1 @@
+preserve manual restart command state on reload

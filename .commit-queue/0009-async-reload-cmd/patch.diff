@@ -1,0 +1,20 @@
+diff --git a/src/main/java/ru/javaroot/cmd/RestartCmd.java b/src/main/java/ru/javaroot/cmd/RestartCmd.java
+index 7ad24d5..2ece770 100644
+--- a/src/main/java/ru/javaroot/cmd/RestartCmd.java
++++ b/src/main/java/ru/javaroot/cmd/RestartCmd.java
+@@ -90,10 +90,11 @@ public final class RestartCmd {
+     }
+ 
+     private int handleReload(CommandSender snd) {
+-        cfg.reload();
+-        msg.reload();
+-        rstSvc.reload();
+-        snd.sendMessage(msg.comp("reload"));
++        rstSvc.reloadAsync(() -> {
++            if (!(snd instanceof Player p) || p.isOnline()) {
++                snd.sendMessage(msg.comp("reload"));
++            }
++        });
+         return Command.SINGLE_SUCCESS;
+     }
+ 

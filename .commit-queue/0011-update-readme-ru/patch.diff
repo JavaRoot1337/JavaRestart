@@ -1,0 +1,45 @@
+diff --git a/READMERU.md b/READMERU.md
+index f95b328..033f856 100644
+--- a/READMERU.md
++++ b/READMERU.md
+@@ -1,13 +1,13 @@
+ # JavaRestart
+ 
+-Плагин рестартов сервера по расписанию, вручную и через голосование для Paper и Folia `1.21–26.4`.
++Плагин рестартов сервера по расписанию, вручную и через голосование для Paper и Folia `1.21-26.4`.
+ 
+ ## Совместимость
+ 
+ | Параметр | Значение |
+ | --- | --- |
+ | Ядро | Paper, Folia (`folia-supported: true`) |
+-| Minecraft | `1.21 – 26.4` |
++| Minecraft | `1.21 - 26.4` |
+ | Java | `21+` |
+ 
+ ## Сборка
+@@ -16,7 +16,7 @@
+ .\gradlew.bat build
+ ```
+ 
+-Итоговый JAR: `build/libs/JavaRestart-2.0.0.jar`.
++Итоговый JAR: `build/libs/JavaRestart-2.0.1.jar`.
+ 
+ ## Команды
+ 
+@@ -42,10 +42,10 @@
+ 
+ `plugins/JavaRestart/config.yml`:
+ 
+-- `RestartCMD` — команды консоли перед рестартом (за `settings.restart_cmd_offset` сек)
+-- `restarts` — расписание в формате `День;ЧЧ;ММ`
+-- `TitleAtIntervals` / `soundAtIntervals` — интервалы оповещений в секундах
+-- `types` — включение типов `technical`, `daily`, `vote`
+-- `vote` — `min_players`, `percentage`, `restart_time`
++- `RestartCMD` - команды консоли перед рестартом (за `settings.restart_cmd_offset` сек)
++- `restarts` - расписание в формате `День;ЧЧ;ММ`
++- `TitleAtIntervals` / `soundAtIntervals` - интервалы оповещений в секундах
++- `types` - включение типов `technical`, `daily`, `vote`
++- `vote` - `min_players`, `percentage`, `restart_time`
+ 
+ [English documentation](README.md)
