@@ -1,0 +1,77 @@
+name: Scheduled Commits
+
+on:
+  schedule:
+    - cron: '*/6 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scheduled-commits-${{ github.event.repository.default_branch }}
+  cancel-in-progress: false
+
+jobs:
+  commit-next:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+
+      - name: Apply next queued commit
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+
+          if [ ! -d ".commit-queue" ]; then
+            echo "Queue directory missing, nothing to commit."
+            exit 0
+          fi
+
+          NEXT_DIR=$(find .commit-queue -mindepth 1 -maxdepth 1 -type d ! -name '.*' | LC_ALL=C sort | head -n 1 || true)
+          if [ -z "${NEXT_DIR}" ]; then
+            echo "Queue is empty, nothing to commit."
+            exit 0
+          fi
+
+          echo "Processing queue item: ${NEXT_DIR}"
+
+          if [ ! -s "${NEXT_DIR}/msg.txt" ]; then
+            echo "Missing or empty msg.txt in ${NEXT_DIR}" >&2
+            exit 1
+          fi
+
+          COMMIT_MSG=$(sed '/^[[:space:]]*$/d' "${NEXT_DIR}/msg.txt" | head -n 1 | tr -d '\r')
+          if [ -z "${COMMIT_MSG}" ]; then
+            echo "Empty commit message in ${NEXT_DIR}/msg.txt" >&2
+            exit 1
+          fi
+
+          if [ -s "${NEXT_DIR}/patch.diff" ]; then
+            git apply --index "${NEXT_DIR}/patch.diff"
+          fi
+
+          if [ -d "${NEXT_DIR}/files" ]; then
+            cp -a "${NEXT_DIR}/files/." .
+            while IFS= read -r -d '' rel_file; do
+              git add -- "${rel_file#./}"
+            done < <(cd "${NEXT_DIR}/files" && find . -type f -print0)
+          fi
+
+          git rm -rf --ignore-unmatch -- "${NEXT_DIR}"
+          rm -rf -- "${NEXT_DIR}"
+
+          if git diff --cached --quiet; then
+            echo "No staged changes after processing ${NEXT_DIR}" >&2
+            exit 1
+          fi
+
+          git config user.name "JavaRoot"
+          git config user.email "timvova2009@mail.ru"
+          git commit -m "${COMMIT_MSG}"
+          git push origin "HEAD:${DEFAULT_BRANCH}"
