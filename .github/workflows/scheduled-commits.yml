@@ -2,7 +2,7 @@ name: Scheduled Commits
 
 on:
   schedule:
-    - cron: '*/6 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -25,6 +25,8 @@ jobs:
       - name: Apply next queued commit
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PREV_REPO: "techwork"
+          PREV_BRANCH: "main"
         run: |
           set -euo pipefail
 
@@ -39,39 +41,89 @@ jobs:
             exit 0
           fi
 
-          echo "Processing queue item: ${NEXT_DIR}"
-
-          if [ ! -s "${NEXT_DIR}/msg.txt" ]; then
-            echo "Missing or empty msg.txt in ${NEXT_DIR}" >&2
-            exit 1
-          fi
-
-          COMMIT_MSG=$(sed '/^[[:space:]]*$/d' "${NEXT_DIR}/msg.txt" | head -n 1 | tr -d '\r')
-          if [ -z "${COMMIT_MSG}" ]; then
-            echo "Empty commit message in ${NEXT_DIR}/msg.txt" >&2
-            exit 1
-          fi
-
-          if [ -s "${NEXT_DIR}/patch.diff" ]; then
-            git apply --index "${NEXT_DIR}/patch.diff"
-          fi
-
-          if [ -d "${NEXT_DIR}/files" ]; then
-            cp -a "${NEXT_DIR}/files/." .
-            while IFS= read -r -d '' rel_file; do
-              git add -- "${rel_file#./}"
-            done < <(cd "${NEXT_DIR}/files" && find . -type f -print0)
-          fi
-
-          git rm -rf --ignore-unmatch -- "${NEXT_DIR}"
-          rm -rf -- "${NEXT_DIR}"
-
-          if git diff --cached --quiet; then
-            echo "No staged changes after processing ${NEXT_DIR}" >&2
-            exit 1
+          if [ -n "${PREV_REPO:-}" ]; then
+            TMP_PREV=$(mktemp -d)
+            trap 'rm -rf -- "${TMP_PREV}"' EXIT
+            git clone --quiet --depth=1 --filter=blob:none --no-checkout --branch "${PREV_BRANCH}" "https://github.com/JavaRoot1337/${PREV_REPO}.git" "${TMP_PREV}"
+            PREV_PENDING=$(git -C "${TMP_PREV}" ls-tree --name-only -d HEAD .commit-queue/ | grep -E '^\.commit-queue/[^.]' || true)
+            if [ -n "${PREV_PENDING}" ]; then
+              echo "Previous repo ${PREV_REPO} (${PREV_BRANCH}) still has queued commits, waiting."
+              exit 0
+            fi
           fi
 
           git config user.name "JavaRoot"
           git config user.email "timvova2009@mail.ru"
-          git commit -m "${COMMIT_MSG}"
-          git push origin "HEAD:${DEFAULT_BRANCH}"
+
+          COMMITTED=0
+          while true; do
+            NEXT_DIR=$(find .commit-queue -mindepth 1 -maxdepth 1 -type d ! -name '.*' | LC_ALL=C sort | head -n 1 || true)
+            if [ -z "${NEXT_DIR}" ]; then
+              break
+            fi
+
+            if [ -s "${NEXT_DIR}/due_at.txt" ]; then
+              DUE_RAW=$(sed '/^[[:space:]]*$/d' "${NEXT_DIR}/due_at.txt" | head -n 1 | tr -d '\r')
+              DUE_EPOCH=$(date -u -d "${DUE_RAW}" +%s)
+              NOW_EPOCH=$(date -u +%s)
+              if [ "${NOW_EPOCH}" -lt "${DUE_EPOCH}" ]; then
+                echo "Next commit ${NEXT_DIR} scheduled for ${DUE_RAW}, current UTC $(date -u +%Y-%m-%dT%H:%M:%SZ), waiting."
+                break
+              fi
+            else
+              DUE_RAW=""
+              DUE_EPOCH=0
+              NOW_EPOCH=$(date -u +%s)
+            fi
+
+            echo "Processing queue item: ${NEXT_DIR}"
+
+            if [ ! -s "${NEXT_DIR}/msg.txt" ]; then
+              echo "Missing or empty msg.txt in ${NEXT_DIR}" >&2
+              exit 1
+            fi
+
+            COMMIT_MSG=$(sed '/^[[:space:]]*$/d' "${NEXT_DIR}/msg.txt" | head -n 1 | tr -d '\r')
+            if [ -z "${COMMIT_MSG}" ]; then
+              echo "Empty commit message in ${NEXT_DIR}/msg.txt" >&2
+              exit 1
+            fi
+
+            if [ -s "${NEXT_DIR}/patch.diff" ]; then
+              git apply --index "${NEXT_DIR}/patch.diff"
+            fi
+
+            if [ -d "${NEXT_DIR}/files" ]; then
+              cp -a "${NEXT_DIR}/files/." .
+              while IFS= read -r -d '' rel_file; do
+                git add -- "${rel_file#./}"
+              done < <(cd "${NEXT_DIR}/files" && find . -type f -print0)
+            fi
+
+            git rm -rf --ignore-unmatch -- "${NEXT_DIR}"
+            rm -rf -- "${NEXT_DIR}"
+
+            if git diff --cached --quiet; then
+              echo "No staged changes after processing ${NEXT_DIR}" >&2
+              exit 1
+            fi
+
+            if [ "${COMMITTED}" -eq 0 ] && [ "${GITHUB_EVENT_NAME:-}" = "schedule" ] && [ -n "${DUE_RAW}" ] && [ $(( NOW_EPOCH - DUE_EPOCH )) -lt 300 ]; then
+              sleep $(( (RANDOM % 75) + 12 ))
+              NOW_EPOCH=$(date -u +%s)
+            fi
+
+            if [ -n "${DUE_RAW}" ] && [ $(( NOW_EPOCH - DUE_EPOCH )) -ge 600 ]; then
+              COMMIT_DATE="${DUE_RAW}"
+            else
+              COMMIT_DATE=$(TZ=Europe/Moscow date +%Y-%m-%dT%H:%M:%S+03:00)
+            fi
+
+            GIT_AUTHOR_DATE="${COMMIT_DATE}" GIT_COMMITTER_DATE="${COMMIT_DATE}" \
+              git commit -m "${COMMIT_MSG}"
+            COMMITTED=$((COMMITTED + 1))
+          done
+
+          if [ "${COMMITTED}" -gt 0 ]; then
+            git push origin "HEAD:${DEFAULT_BRANCH}"
+          fi
