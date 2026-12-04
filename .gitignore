@@ -1,0 +1,39 @@
+# exclude everything by default
+*
+!*/
+
+# ignore build, cache, test, ai-context and ide files
+build/
+.gradle/
+.idea/
+.vscode/
+.settings/
+target/
+out/
+bin/
+src/test/
+test/
+tests/
+.ai-context.md
+
+# git and github automation
+!/.gitignore
+!/.github/**
+!/.commit-queue/**
+
+# build files and gradle wrapper
+!/build.gradle.kts
+!/settings.gradle.kts
+!/gradle.properties
+!/gradlew
+!/gradlew.bat
+!/gradle/**
+
+# main sources and resources (no tests)
+!/src/main/**
+
+# repository documentation
+!/README.md
+!/READMERU.md
+!/CHANGELOG.md
+!/LICENSE
